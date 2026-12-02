@@ -50,10 +50,11 @@ iframe{flex:1;width:100%;border:none;background:#fff}
 <!-- 1. старт -->
 <div class="page" id="start"><div class="card">
  <h1>Тест: заполнение шкалы оценки КПЭ</h1>
- <p class="muted">Вы заполните шкалу оценки в двух вариантах формы — по 2 коротких задания в каждом: прямая и обратная шкала. Мы проверяем удобство форм, а не вас: если что-то непонятно или не получается — это и есть результат. Займёт около 10–15 минут.</p>
+ <p class="muted">Вы заполните шкалу оценки в <span id="nForms">нескольких</span> вариантах формы — по 2 коротких задания в каждом: прямая и обратная шкала. Мы проверяем удобство форм, а не вас: если что-то непонятно или не получается — это и есть результат. Займёт около 10–15 минут.</p>
  <label class="f">Имя или код участника<input id="pName" placeholder="например, Участник 3"></label>
  <label class="f">Порядок вариантов (заполняет ведущий)
-  <select id="pOrder"><option value="auto">Автоматически — чередовать</option><option value="AB">Сначала текущая форма, потом новая</option><option value="BA">Сначала новая форма, потом текущая</option></select></label>
+  <select id="pOrder"></select></label>
+ <fieldset class="f" style="border:none;padding:0;margin:0 0 14px"><legend style="padding:0;margin-bottom:4px">Формы в тесте (заполняет ведущий)</legend><div id="pVars"></div></fieldset>
  <div class="row"><button class="pri" id="go">Начать</button><a href="results.html" class="muted" style="margin-left:auto">Результаты →</a></div>
 </div></div>
 
@@ -86,9 +87,7 @@ iframe{flex:1;width:100%;border:none;background:#fff}
 <!-- 5. итоговые вопросы -->
 <div class="page hidden" id="final"><div class="card">
  <h2>Какой вариант формы удобнее?</h2>
- <label class="opt"><input type="radio" name="pref" value="first"><span>Первый — <span id="fName1"></span></span></label>
- <label class="opt"><input type="radio" name="pref" value="second"><span>Второй — <span id="fName2"></span></span></label>
- <label class="opt"><input type="radio" name="pref" value="same"><span>Одинаково</span></label>
+ <div id="prefOpts"></div>
  <label class="f" style="margin-top:14px">Что мешало или помогало? (необязательно)<textarea id="comment" rows="4"></textarea></label>
  <button class="pri" id="finish" disabled>Завершить</button>
 </div></div>
@@ -107,12 +106,20 @@ let S=null;   // текущая сессия
 let cur=null; // текущее задание
 
 /* названия вариантов участнику не показываем, чтобы не подсказывать «старый/новый» */
-const vLabel=k=>`Вариант ${k+1} из 2`;
-const fName=k=>k?'вторая форма':'первая форма';
+const vLabel=k=>`Вариант ${k+1} из ${S.order.length}`;
+const fName=k=>['первая','вторая','третья'][k]+' форма';
+/* ведущий выбирает формы; порядок по умолчанию перебирает все перестановки по очереди участников */
+const VN={A:'текущая форма РИТМ',B:'конструктор',C:'текстовые интервалы'};
+const perms=a=>a.length<2?[a]:a.flatMap((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(p=>[x,...p]));
+const chosen=()=>[...document.querySelectorAll('#pVars input:checked')].map(i=>i.value);
+$('pVars').innerHTML=Object.keys(VARIANTS).map(k=>`<label class="opt" style="margin-bottom:6px"><input type="checkbox" value="${k}" checked><span><b>${k}</b> — ${VN[k]}</span></label>`).join('');
+function orderOpts(){const c=chosen();$('pOrder').innerHTML='<option value="auto">Автоматически — чередовать</option>'+perms(c).map(p=>`<option value="${p.join('')}">${p.map(k=>k+' ('+VN[k]+')').join(' → ')}</option>`).join('');
+ $('go').disabled=c.length<2;$('nForms').textContent=c.length===3?'трёх':'двух'}
+$('pVars').addEventListener('change',orderOpts);
 
 $('go').onclick=()=>{
  const prev=loadResults().length,o=$('pOrder').value;
- const order=o==='auto'?(prev%2?['B','A']:['A','B']):o.split('');
+ const ps=perms(chosen()),order=o==='auto'?ps[prev%ps.length]:o.split('');
  S={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),participant:$('pName').value.trim()||'Участник '+(prev+1),
   started:new Date().toISOString(),order,tasks:[],preference:null,comment:'',userAgent:navigator.userAgent};
  S.v=0;S.t=0;startVariant()};
@@ -151,16 +158,17 @@ $('seqGo').onclick=()=>{
  cur.seq=+document.querySelector('#seqScale input:checked').value;
  const {_task,_t0,_n,...rec}=cur;S.tasks.push(rec);cur=null;
  if(++S.t<makeTasks(1).length)return startTask();
- S.t=0;if(++S.v<2)return startVariant();
- $('fName1').textContent=fName(0);$('fName2').textContent=fName(1);show('final')};
+ S.t=0;if(++S.v<S.order.length)return startVariant();
+ $('prefOpts').innerHTML=S.order.map((v,k)=>`<label class="opt"><input type="radio" name="pref" value="${k}"><span>${fName(k)[0].toUpperCase()+fName(k).slice(1)}</span></label>`).join('')+'<label class="opt"><input type="radio" name="pref" value="same"><span>Одинаково</span></label>';$('finish').disabled=true;show('final')};
 
-document.querySelectorAll('input[name=pref]').forEach(r=>r.addEventListener('change',()=>{$('finish').disabled=false}));
+$('prefOpts').addEventListener('change',()=>{$('finish').disabled=false});
 $('finish').onclick=()=>{
  const p=document.querySelector('input[name=pref]:checked').value;
- S.preference=p==='same'?'same':S.order[p==='first'?0:1];S.comment=$('comment').value.trim();S.finished=new Date().toISOString();
+ S.preference=p==='same'?'same':S.order[+p];S.comment=$('comment').value.trim();S.finished=new Date().toISOString();
  const {v,t,...rec}=S;S=rec;const list=loadResults();list.push(rec);saveResults(list);show('done')};
 $('dl').onclick=()=>download(`scale-ab-${S.participant.replace(/[^\wа-яё-]+/gi,'_')}-${S.id}.json`,JSON.stringify(S,null,2),'application/json');
 $('again').onclick=()=>{location.reload()};
+orderOpts();
 </script>
 </body>
 </html>

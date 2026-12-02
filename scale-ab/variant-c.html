@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шкала оценки — текстовые интервалы</title>
+<style>
+/* Вариант C: сначала выбирается количество интервалов, затем каждый интервал читается как фраза.
+   Первый: «Значение выполнения КПЭ меньше X ☐ включительно».
+   Средние: «… от X (подставляется) до Y ☐ включительно».
+   Последний: «… больше X ☐ включительно» — X и галочка подставляются из предыдущего интервала. */
+:root{--bg:#f3f4f6;--surface:#fff;--row:#f5f6f8;--field:#fff;--field-dis:#eef0f3;--text:#1f2430;--text2:#6b7280;--muted:#a3a9b5;--border:#e1e4ea;
+ --primary:#2f6bec;--primary-h:#245bd1;--err:#d93025;font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.4}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--surface);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid var(--border);gap:12px;flex-wrap:wrap}
+header h1{font-size:17px;font-weight:600;margin:0}
+.body{padding:20px 24px 32px}
+button{font:inherit;cursor:pointer;border-radius:9px;border:none;padding:10px 20px}
+.btn-sec{background:#eceef2;color:var(--text)}
+.btn-pri{background:var(--primary);color:#fff;font-weight:500}.btn-pri:hover{background:var(--primary-h)}
+.lbl{font-weight:600;margin:0 0 12px}
+.count{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.count .w{color:var(--text2)}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.seg button{border-radius:0;background:var(--field);color:var(--text);padding:8px 16px;min-width:44px;font-weight:500}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button.on{background:var(--primary);color:#fff}
+.seg.need{outline:2px solid var(--err);outline-offset:2px}
+.empty{border:1px dashed var(--border);border-radius:10px;padding:26px;text-align:center;color:var(--text2)}
+.rw{background:var(--row);border-radius:0 10px 10px 0;border-left:4px solid transparent;padding:12px 14px 14px;margin-bottom:12px}
+.rw.bad{border-left-color:var(--err)}
+.rw h3{font-size:15px;font-weight:600;margin:0 0 10px}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.w{color:var(--text2);white-space:nowrap}
+.kpi{display:inline-flex;align-items:center;height:40px;padding:0 12px;border-radius:7px;background:#e8effd;color:#1c4fc4;font-weight:600;white-space:nowrap}
+.op{font-weight:600;color:var(--text);white-space:nowrap}
+.from{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:7px;background:var(--field-dis);white-space:nowrap}
+.from b{font-weight:600}.from small{color:var(--text2);font-size:13px}
+.from.miss b{color:var(--muted);font-weight:400}
+input[type=text]{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:7px;height:40px;padding:0 12px;width:130px}
+input[type=text]:disabled{background:var(--field-dis);color:var(--text2)}
+input[type=text]:focus{outline:2px solid var(--primary);outline-offset:-1px}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:14px;white-space:nowrap;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--primary);margin:0}
+.chk.dis{color:var(--muted);cursor:not-allowed}
+.sep{width:1px;height:28px;background:var(--border);margin:0 4px}
+.pct{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:var(--field)}
+.pct input[type=text]{border:none;border-radius:0;width:110px}
+.pct span{display:flex;align-items:center;padding:0 12px;border-left:1px solid var(--border);color:var(--text2)}
+.pct.dis{background:var(--field-dis)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2430;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+ <header><h1>Добавление зоны ответственности и шкалы</h1>
+  <div style="display:flex;gap:10px"><button class="btn-sec" id="cancel">Отменить</button><button class="btn-pri" id="save">Сохранить</button></div></header>
+ <div class="body">
+  <p class="lbl">Шкала оценки</p>
+  <div class="count"><span class="w">Количество интервалов</span><div class="seg" id="count" role="group" aria-label="Количество интервалов"></div></div>
+  <div id="rows"></div>
+ </div>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const MAXN=7;
+/* строка: {b — граница, inc — граница входит в этот интервал, v — оценка, eq — оценка = значению}; у последней b/inc не вводятся */
+const blank=()=>({b:'',inc:false,v:'',eq:false});
+let R=[],tried=false;
+const num=x=>x===''||x==null?NaN:parseFloat(String(x).replace(',','.'));
+const fmt=v=>String(Math.round(v*100)/100).replace('.',',');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+/* смена количества: первый и последний остаются, средние добавляются или убираются с конца середины */
+function setCount(n){if(!R.length){R=Array.from({length:n},blank)}
+ else{const last=R[R.length-1];let mid=R.slice(0,-1);while(mid.length<n-1)mid.push(blank());mid=mid.slice(0,n-1);R=[...mid,last]}
+ render();const el=document.querySelector('[data-id="0-b"]');if(el)el.focus()}
+
+function analyze(){const n=R.length;
+ const P=R.map((r,i)=>{const first=i===0,last=i===n-1,prev=R[i-1];
+  const a=first?-Infinity:num(prev.b),ai=first?false:!prev.inc,b=last?Infinity:num(r.b),bi=last?false:!!r.inc,v=num(r.v),errs=[];
+  if(!last&&isNaN(b))errs.push(`интервал ${i+1}: не заполнена граница`);
+  if(!r.eq&&isNaN(v))errs.push(`интервал ${i+1}: не заполнена оценка`);
+  if(!first&&!last&&!isNaN(a)&&!isNaN(b)&&b<=a)errs.push(`интервал ${i+1}: граница должна быть больше ${fmt(a)}`);
+  if(!r.eq&&!isNaN(v)&&(v<0||v>100))errs.push(`интервал ${i+1}: оценка должна быть от 0 до 100 %`);
+  if(r.eq&&(first||last))errs.push(`интервал ${i+1}: «Оценка = значению» недоступна для первого и последнего интервала`);
+  else if(r.eq&&!isNaN(a)&&!isNaN(b)&&(a<0||b>100))errs.push(`интервал ${i+1}: при «Оценка = значению» интервал должен лежать в пределах 0–100`);
+  return{i,first,last,a,ai,b,bi,v,eq:!!r.eq,errs}});
+ /* оценка должна меняться в одну сторону */
+ let dir=0,prevY=null;
+ P.forEach(p=>{(p.eq?[p.a,p.b]:[p.v,p.v]).forEach(y=>{if(isNaN(y)||!isFinite(y))return;
+  if(prevY!=null){const d=Math.sign(y-prevY);if(d){if(!dir)dir=d;else if(d!==dir&&!p.dirErr){p.dirErr=true;p.errs.push(`интервал ${p.i+1}: оценка меняет направление (${fmt(prevY)} → ${fmt(y)} %)`)}}}
+  prevY=y})});
+ return P}
+
+const W='<span class="kpi">Значение выполнения КПЭ</span>';
+function render(){const n=R.length,box=document.getElementById('rows');
+ document.getElementById('count').innerHTML=Array.from({length:MAXN-1},(_,k)=>k+2).map(k=>`<button type="button" data-n="${k}" class="${n===k?'on':''}" aria-pressed="${n===k}">${k}</button>`).join('');
+ document.getElementById('count').classList.toggle('need',tried&&!n);
+ if(!n){box.innerHTML='<div class="empty">Выберите количество интервалов — после этого появятся поля шкалы.</div>';return}
+ const P=analyze(),ae=document.activeElement,fid=ae&&ae.dataset.id,sel=ae&&ae.selectionStart;
+ box.innerHTML=P.map(p=>{const r=R[p.i],prev=R[p.i-1];
+  const bInput=`<input type="text" data-id="${p.i}-b" data-f="b" inputmode="decimal" placeholder="Введите число" value="${esc(r.b)}" aria-label="Граница интервала ${p.i+1}">
+     <label class="chk"><input type="checkbox" data-id="${p.i}-inc" data-f="inc" ${r.inc?'checked':''}>включительно</label>`;
+  let cond;
+  if(p.first)cond=`${W}<span class="op">меньше</span>${bInput}`;
+  else if(p.last)cond=`${W}<span class="op">больше</span><input type="text" value="${esc(prev.b)}" placeholder="из интервала ${p.i}" disabled title="Подставляется из границы интервала ${p.i}" aria-label="Граница интервала ${p.i+1}">
+     <label class="chk dis" title="Подставляется: если граница вошла в интервал ${p.i}, здесь она не включается"><input type="checkbox" ${!prev.inc?'checked':''} disabled>включительно</label>`;
+  else cond=`${W}<span class="op">от</span>${isNaN(p.a)?`<span class="from miss"><b>граница интервала ${p.i}</b></span>`:`<span class="from"><b>${esc(fmt(p.a))}</b><small>${p.ai?'включительно':'не включая'}</small></span>`}<span class="op">до</span>${bInput}`;
+  const eqDis=(p.first||p.last)&&!r.eq;
+  return `<div class="rw${tried&&p.errs.length?' bad':''}"><h3>Интервал ${p.i+1}</h3>
+   <div class="line">${cond}
+    <span class="sep" aria-hidden="true"></span><span class="w">Оценка</span>
+    <span class="pct${r.eq?' dis':''}"><input type="text" data-id="${p.i}-v" data-f="v" inputmode="decimal" placeholder="Оценка" value="${esc(r.eq?'':r.v)}" ${r.eq?'disabled':''} aria-label="Оценка интервала ${p.i+1}"><span>%</span></span>
+    <label class="chk${eqDis?' dis':''}" title="${eqDis?'Недоступно: интервал уходит в бесконечность':''}"><input type="checkbox" data-id="${p.i}-eq" data-f="eq" ${r.eq?'checked':''} ${eqDis?'disabled':''}>Оценка = Значению выполнения КПЭ</label>
+   </div></div>`}).join('');
+ if(fid){const el=box.querySelector(`[data-id="${fid}"]`);if(el&&!el.disabled){el.focus();try{el.setSelectionRange(sel,sel)}catch(e){}}}}
+
+const box=document.getElementById('rows');
+const upd=t=>{if(!t.dataset.f)return;const i=+t.dataset.id.split('-')[0];R[i][t.dataset.f]=t.type==='checkbox'?t.checked:t.value;render()};
+box.addEventListener('input',e=>{if(e.target.type==='text')upd(e.target)});
+box.addEventListener('change',e=>{if(e.target.type==='checkbox')upd(e.target)});
+document.getElementById('count').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)setCount(+b.dataset.n)});
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
+const post=m=>{if(window.parent!==window)window.parent.postMessage(Object.assign({ab:true,variant:'C',n:new URLSearchParams(location.search).get('n')},m),'*')};
+document.getElementById('save').onclick=()=>{tried=true;
+ if(!R.length){render();toast('Сначала выберите количество интервалов');post({type:'blocked',reason:'count'});return}
+ const P=analyze();render();const e=P.flatMap(p=>p.errs);
+ if(e.length){toast('Сначала исправьте шкалу: '+e[0]);post({type:'blocked',reason:e[0]});return}
+ toast('Шкала сохранена');post({type:'save',scale:P.map(p=>({lo:p.a,loInc:p.ai,hi:p.b,hiInc:p.bi,score:p.eq?null:p.v,eq:p.eq}))})};
+document.getElementById('cancel').onclick=()=>{R=[];tried=false;render()};
+render();
+</script>
+</body>
+</html>

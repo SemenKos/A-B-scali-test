@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Результаты теста шкал</title>
 <style>
-:root{--bg:#f4f6fa;--surface:#fff;--text:#1d2433;--text2:#5b6478;--border:#dde1ea;--primary:#3b6ff5;--a:#8a93a6;--b:#3b6ff5;--good:#1e6b34;--bad:#a32d2d;font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root{--bg:#13161d;--surface:#1b1f28;--text:#e8ebf2;--text2:#a7afc0;--border:#2e3442;--primary:#5b87ff;--a:#8a93a6;--b:#5b87ff;--good:#8fd5a3;--bad:#f19c9c}}
+:root{--bg:#f4f6fa;--surface:#fff;--text:#1d2433;--text2:#5b6478;--border:#dde1ea;--primary:#3b6ff5;--a:#8a93a6;--b:#3b6ff5;--c:#7a4fd0;--good:#1e6b34;--bad:#a32d2d;font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#13161d;--surface:#1b1f28;--text:#e8ebf2;--text2:#a7afc0;--border:#2e3442;--primary:#5b87ff;--a:#8a93a6;--b:#5b87ff;--c:#a98bf0;--good:#8fd5a3;--bad:#f19c9c}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
 .page{max-width:1080px;margin:0 auto;padding:28px 16px}
@@ -22,7 +22,7 @@ th{font-weight:600;color:var(--text2);font-size:13px}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 tr:last-child td{border-bottom:none}
 .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;color:#fff}
-.tA{background:var(--a)}.tB{background:var(--b)}
+.tA{background:var(--a)}.tB{background:var(--b)}.tC{background:var(--c)}
 .better{color:var(--good);font-weight:600}
 .ok{color:var(--good)}.no{color:var(--bad)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
@@ -36,7 +36,7 @@ tr:last-child td{border-bottom:none}
 <script src="common.js"></script>
 <div class="page">
  <h1>Результаты A/B-теста шкал</h1>
- <p class="muted"><span class="tag tA">A</span> текущая форма РИТМ · <span class="tag tB">B</span> новый конструктор. Данные — из этого браузера и из загруженных файлов участников.</p>
+ <p class="muted"><span class="tag tA">A</span> текущая форма РИТМ · <span class="tag tB">B</span> новый конструктор · <span class="tag tC">C</span> текстовые интервалы. Данные — из этого браузера и из загруженных файлов участников.</p>
  <div class="row">
   <label class="btn">Загрузить файлы участников<input type="file" id="imp" accept=".json" multiple hidden></label>
   <button id="csv">Скачать CSV</button><button id="json">Скачать всё (JSON)</button>
@@ -60,28 +60,29 @@ function stats(ts){const ok=ts.filter(t=>t.success);
   time:med(ok.map(t=>t.timeMs)),wrong:avg(ts.map(t=>t.wrong)),blocked:avg(ts.map(t=>t.blocked)),seq:avg(ts.map(t=>t.seq).filter(x=>x!=null))}}
 
 /* кто лучше по метрике: hi — больше лучше */
-const cmp=(a,b,hi)=>a==null||b==null||a===b?['','']:(hi?a>b:a<b)?['better','']:['','better'];
+/* лучший вариант по метрике: hi — больше лучше; при равенстве не выделяем */
+const best=(vals,hi)=>{const ok=vals.filter(v=>v!=null);if(ok.length<2)return vals.map(()=>'');const m=hi?Math.max(...ok):Math.min(...ok);return ok.filter(v=>v===m).length>1?vals.map(()=>''):vals.map(v=>v===m?'better':'')};
 
 function render(){
  if(!L.length){$('out').innerHTML='<p class="muted">Пока нет результатов. Пройдите тест или загрузите файлы участников.</p>';return}
- const all=L.flatMap(r=>r.tasks),A=stats(all.filter(t=>t.variant==='A')),B=stats(all.filter(t=>t.variant==='B'));
- const pref={A:0,B:0,same:0};L.forEach(r=>{if(r.preference)pref[r.preference]++});
- const K=(t,a,b,fmt,hi,sub)=>{const [ca,cb]=cmp(a,b,hi);return `<div class="kpi"><div class="t">${t}</div><div class="v"><span class="${ca}"><small>A</small> ${fmt(a)}</span><span class="${cb}"><small>B</small> ${fmt(b)}</span></div>${sub?`<div class="muted" style="font-size:12px">${sub}</div>`:''}</div>`};
+ const all=L.flatMap(r=>r.tasks),V=['A','B','C'].filter(v=>all.some(t=>t.variant===v)),ST=Object.fromEntries(V.map(v=>[v,stats(all.filter(t=>t.variant===v))]));
+ const pref={A:0,B:0,C:0,same:0};L.forEach(r=>{if(r.preference)pref[r.preference]++});
+ const K=(t,get,fmt,hi,sub)=>{const vals=V.map(get),cl=best(vals,hi);return `<div class="kpi"><div class="t">${t}</div><div class="v">${V.map((v,i)=>`<span class="${cl[i]}"><small>${v}</small> ${fmt(vals[i])}</span>`).join('')}</div>${sub?`<div class="muted" style="font-size:12px">${sub}</div>`:''}</div>`};
  let h=`<h2>Итог · ${L.length} участн. · ${all.length} заданий</h2><div class="kpis">
-  ${K('Выполнено заданий',A.success,B.success,pct,true)}
-  ${K('Верно с первого сохранения',A.first,B.first,pct,true,'сохранили правильную шкалу с первой попытки')}
-  ${K('Время на задание (медиана)',A.time,B.time,sec,false,'только выполненные задания')}
-  ${K('Неверных сохранений на задание',A.wrong,B.wrong,f1,false,'шкала сохранилась, но с ошибкой')}
-  ${K('Лёгкость, 1–7 (среднее)',A.seq,B.seq,f1,true)}
-  ${K('Предпочли вариант',pref.A,pref.B,v=>v,true,`одинаково: ${pref.same}`)}
+  ${K('Выполнено заданий',v=>ST[v].success,pct,true)}
+  ${K('Верно с первого сохранения',v=>ST[v].first,pct,true,'сохранили правильную шкалу с первой попытки')}
+  ${K('Время на задание (медиана)',v=>ST[v].time,sec,false,'только выполненные задания')}
+  ${K('Неверных сохранений на задание',v=>ST[v].wrong,f1,false,'шкала сохранилась, но с ошибкой')}
+  ${K('Лёгкость, 1–7 (среднее)',v=>ST[v].seq,f1,true)}
+  ${K('Предпочли вариант',v=>pref[v],v=>v,true,`одинаково: ${pref.same}`)}
  </div>`;
  h+=`<h2>По заданиям</h2><div class="tw"><table><tr><th>Задание</th><th>Вариант</th><th class="n">Выполнено</th><th class="n">Верно с 1-го раза</th><th class="n">Время, медиана</th><th class="n">Неверных сохранений</th><th class="n">Заблокировано формой</th><th class="n">Лёгкость</th></tr>`;
- TASKS.forEach(k=>['A','B'].forEach(v=>{const s=stats(all.filter(t=>t.task===k&&t.variant===v));
+ TASKS.forEach(k=>V.forEach(v=>{const s=stats(all.filter(t=>t.task===k&&t.variant===v));
   h+=`<tr><td>${TN[k]}</td><td><span class="tag t${v}">${v}</span></td><td class="n">${pct(s.success)}</td><td class="n">${pct(s.first)}</td><td class="n">${sec(s.time)}</td><td class="n">${f1(s.wrong)}</td><td class="n">${f1(s.blocked)}</td><td class="n">${f1(s.seq)}</td></tr>`}));
  h+='</table></div>';
- h+=`<h2>Участники</h2><div class="tw"><table><tr><th>Участник</th><th>Дата</th><th>Порядок</th><th class="n">A: выполнено / время</th><th class="n">B: выполнено / время</th><th>Предпочёл</th><th>Комментарий</th><th></th></tr>`;
+ h+=`<h2>Участники</h2><div class="tw"><table><tr><th>Участник</th><th>Дата</th><th>Порядок</th>${V.map(v=>`<th class="n">${v}: выполнено / время</th>`).join('')}<th>Предпочёл</th><th>Комментарий</th><th></th></tr>`;
  L.forEach((r,i)=>{const s=v=>{const t=r.tasks.filter(x=>x.variant===v);return `${t.filter(x=>x.success).length}/${t.length} · ${sec(t.reduce((a,x)=>a+x.timeMs,0))}`};
-  h+=`<tr><td>${escH(r.participant)}</td><td>${escH((r.started||'').slice(0,10))}</td><td>${r.order.map(v=>`<span class="tag t${v}">${v}</span>`).join(' → ')}</td><td class="n">${s('A')}</td><td class="n">${s('B')}</td><td>${r.preference==='same'?'одинаково':r.preference?`<span class="tag t${r.preference}">${r.preference}</span>`:'—'}</td><td style="white-space:normal;min-width:200px">${escH(r.comment)}</td><td><button data-del="${i}" title="Удалить участника">✕</button></td></tr>`});
+  h+=`<tr><td>${escH(r.participant)}</td><td>${escH((r.started||'').slice(0,10))}</td><td>${r.order.map(v=>`<span class="tag t${v}">${v}</span>`).join(' → ')}</td>${V.map(v=>`<td class="n">${r.order.includes(v)?s(v):'—'}</td>`).join('')}<td>${r.preference==='same'?'одинаково':r.preference?`<span class="tag t${r.preference}">${r.preference}</span>`:'—'}</td><td style="white-space:normal;min-width:200px">${escH(r.comment)}</td><td><button data-del="${i}" title="Удалить участника">✕</button></td></tr>`});
  h+='</table></div><p class="muted" style="margin-top:12px">Зелёным выделен лучший вариант по метрике. При малом числе участников разница может быть случайной — смотрите и на комментарии.</p>';
  $('out').innerHTML=h}
 
