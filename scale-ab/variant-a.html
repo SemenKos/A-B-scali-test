@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шкала оценки — текущая форма</title>
+<style>
+/* Копия текущей формы РИТМ «Добавление зоны ответственности и шкалы» (по скриншоту) */
+:root{--bg:#f3f4f6;--surface:#fff;--row:#f5f6f8;--field:#fff;--field-dis:#eef0f3;--text:#1f2430;--text2:#6b7280;--muted:#a3a9b5;--border:#e1e4ea;
+ --primary:#2f6bec;--primary-h:#245bd1;--info-bg:#e7f1fb;--info-bd:#a9cbee;--err:#d93025;--err-bg:#fdecea;font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.4}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--surface);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid var(--border);gap:12px;flex-wrap:wrap}
+header h1{font-size:17px;font-weight:600;margin:0}
+.body{padding:20px 24px 32px}
+button{font:inherit;cursor:pointer;border-radius:9px;border:none;padding:10px 20px}
+.btn-sec{background:#eceef2;color:var(--text)}
+.btn-pri{background:var(--primary);color:#fff;font-weight:500}.btn-pri:hover{background:var(--primary-h)}
+.info{display:flex;gap:12px;background:var(--info-bg);border:1px solid var(--info-bd);border-radius:10px;padding:14px 18px;margin-bottom:24px}
+.info b{display:block;margin-bottom:4px}
+.lbl{font-weight:600;margin:0 0 14px}
+.zone{display:flex;align-items:center;justify-content:space-between;max-width:560px;border:1px solid var(--border);border-radius:8px;padding:9px 12px;margin-bottom:28px;color:var(--text2)}
+.zone .chip{display:inline-flex;gap:8px;align-items:center}
+.sec{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.tpl{color:var(--muted);font-size:14px;cursor:not-allowed}
+.rw{background:var(--row);border-radius:10px;padding:12px 14px 14px;margin-bottom:12px}
+.rw h3{font-size:15px;font-weight:600;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:minmax(90px,1.4fr) 76px auto 76px minmax(90px,1.4fr) minmax(110px,1.3fr) minmax(150px,1.2fr) 34px;gap:12px;align-items:center}
+input,select{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:7px;height:40px;padding:0 12px;width:100%;min-width:0}
+input:disabled,select:disabled{background:var(--field-dis);color:var(--muted)}
+select.bad,input.bad{border-color:var(--err);background:var(--err-bg)}
+input:focus,select:focus{outline:2px solid var(--primary);outline-offset:-1px}
+.val{display:flex;align-items:center;gap:8px;background:var(--field-dis);border-radius:7px;height:40px;padding:0 12px;white-space:nowrap;color:var(--text)}
+.i{width:16px;height:16px;border-radius:50%;background:var(--primary);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:help}
+.pct{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:var(--field)}
+.pct input{border:none;border-radius:0}
+.pct span{display:flex;align-items:center;padding:0 12px;border-left:1px solid var(--border);color:var(--text2)}
+.pct.dis{background:var(--field-dis)}.pct.dis span{color:var(--muted)}
+.pct.bad{border-color:var(--err)}
+.eq{display:flex;gap:10px;align-items:center;font-size:14px;line-height:1.25}
+.eq input{width:20px;height:20px;accent-color:var(--primary);flex:none}
+.del{background:none;padding:6px;color:var(--err)}
+.add{margin-top:14px;display:inline-flex;gap:8px;align-items:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2430;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+@media (max-width:860px){.grid{grid-template-columns:1fr 76px auto 76px 1fr}.grid .pct{grid-column:1/3}.grid .eq{grid-column:3/6}}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+ <header><h1>Добавление зоны ответственности и шкалы</h1>
+  <div style="display:flex;gap:10px"><button class="btn-sec" id="cancel">Отменить</button><button class="btn-pri" id="save">Сохранить</button></div></header>
+ <div class="body">
+  <div class="sec"><p class="lbl" style="margin:0">Шкала оценки</p><span class="tpl" title="В тесте недоступно">Выбрать из шаблона</span></div>
+  <div id="rows"></div>
+  <button class="btn-pri add" id="add">＋ Добавить интервал</button>
+ </div>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* Поведение текущей формы:
+   - начало интервала вводится, только если слева выбран знак; при «Нет» поле пустое и заблокировано;
+   - если слева выбран знак и это не первый интервал, начало берётся из границы предыдущего и блокируется;
+   - если слева «Нет», а справа «>» или «>=», граница берётся из предыдущего интервала и блокируется;
+   - при «Оценка = Значению» поле оценки блокируется;
+   - при сохранении проверяется только заполненность полей. */
+/* новый интервал: знак начала не выбран, ячейка пустая */
+const blank=()=>({s1:'',a:'',s2:'<',b:'',v:'',eq:false});
+let R=[blank(0)],tried=false;
+const up=s=>s==='>'||s==='>=';
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const opts=(l,c)=>l.map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('');
+function link(){R.forEach((r,i)=>{r.la=r.lb=false;if(!i)return;const pb=R[i-1].b;
+ if(r.s1==='<'||r.s1==='<='){r.a=pb;r.la=true}else if(r.s1==='Нет'&&up(r.s2)){r.b=pb;r.lb=true}})}
+const need=r=>({s1:r.s1==='',a:(r.s1==='<'||r.s1==='<=')&&r.a==='',b:r.b==='',v:!r.eq&&r.v===''});
+function render(){link();const box=document.getElementById('rows');const ae=document.activeElement,fid=ae&&ae.dataset.id,sel=ae&&ae.selectionStart;
+ box.innerHTML=R.map((r,i)=>{const n=tried?need(r):{};const aDis=r.s1==='Нет'||r.la;
+  return `<div class="rw"><h3>Интервал ${i+1}</h3><div class="grid">
+  <input data-id="${i}-a" data-f="a" inputmode="decimal" placeholder="Введите число" value="${esc(r.s1==='Нет'?'':r.a)}" ${aDis?'disabled':''} class="${n.a?'bad':''}">
+  <select data-id="${i}-s1" data-f="s1" class="${n.s1?'bad':''}" aria-label="Знак начала"><option value="" disabled hidden${r.s1===''?' selected':''}></option>${opts(['Нет','<','<='],r.s1)}</select>
+  <div class="val">Значение <span class="i" title="Значение выполнения КПЭ">i</span></div>
+  <select data-id="${i}-s2" data-f="s2">${opts(['<','<=','>','>='],r.s2)}</select>
+  <input data-id="${i}-b" data-f="b" inputmode="decimal" placeholder="Введите число" value="${esc(r.b)}" ${r.lb?'disabled':''} class="${n.b?'bad':''}">
+  <div class="pct${r.eq?' dis':''}${n.v?' bad':''}"><input data-id="${i}-v" data-f="v" inputmode="decimal" placeholder="Оценка" value="${esc(r.eq?'':r.v)}" ${r.eq?'disabled':''}><span>%</span></div>
+  <label class="eq"><input type="checkbox" data-id="${i}-eq" data-f="eq" ${r.eq?'checked':''}>Оценка = Значению выполнения КПЭ</label>
+  <button class="del" data-del="${i}" aria-label="Удалить интервал ${i+1}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9z"/></svg></button>
+  </div></div>`}).join('');
+ if(fid){const el=box.querySelector(`[data-id="${fid}"]`);if(el&&!el.disabled){el.focus();try{el.setSelectionRange(sel,sel)}catch(e){}}}}
+const box=document.getElementById('rows');
+const upd=t=>{if(!t.dataset.f)return;const i=+t.dataset.id.split('-')[0];R[i][t.dataset.f]=t.type==='checkbox'?t.checked:t.value;render()};
+box.addEventListener('input',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox')upd(e.target)});
+box.addEventListener('change',e=>{if(e.target.tagName==='SELECT'||e.target.type==='checkbox')upd(e.target)});
+box.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;R.splice(+b.dataset.del,1);if(!R.length)R.push(blank(0));render()});
+document.getElementById('add').onclick=()=>{R.push(blank(R.length));render()};
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2400)}
+const num=x=>parseFloat(String(x).replace(',','.'));
+/* единый формат шкалы для теста: условие (начало s1 значение) И (значение s2 граница) */
+function scale(){return R.map(r=>{let lo=-Infinity,loInc=false,hi=Infinity,hiInc=false;const a=num(r.a),b=num(r.b);
+ if(r.s1==='<'){lo=a;loInc=false}else if(r.s1==='<='){lo=a;loInc=true}
+ if(r.s2==='<'){hi=b;hiInc=false}else if(r.s2==='<='){hi=b;hiInc=true}
+ else if(b>lo||(b===lo&&r.s2==='>')){lo=b;loInc=r.s2==='>='}
+ return{lo,loInc,hi,hiInc,score:r.eq?null:num(r.v),eq:!!r.eq}})}
+const post=m=>{if(window.parent!==window)window.parent.postMessage(Object.assign({ab:true,variant:'A',n:new URLSearchParams(location.search).get('n')},m),'*')};
+document.getElementById('save').onclick=()=>{tried=true;render();
+ if(R.some(r=>Object.values(need(r)).some(Boolean))){toast('Заполните обязательные поля');post({type:'blocked',reason:'empty'});return}
+ toast('Шкала сохранена');post({type:'save',scale:scale()})};
+document.getElementById('cancel').onclick=()=>{R=[blank(0)];tried=false;render()};
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тест шкал оценки</title>
+<style>
+:root{--bg:#f4f6fa;--surface:#fff;--text:#1d2433;--text2:#5b6478;--border:#dde1ea;--primary:#3b6ff5;--ok-bg:#e6f4ea;--ok-tx:#1e6b34;--err-bg:#fdeaea;--err-tx:#a32d2d;--warn-bg:#fdf1dc;--warn-tx:#7a4a06;font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#13161d;--surface:#1b1f28;--text:#e8ebf2;--text2:#a7afc0;--border:#2e3442;--primary:#5b87ff;--ok-bg:#16301f;--ok-tx:#8fd5a3;--err-bg:#3b1717;--err-tx:#f19c9c;--warn-bg:#3a2a0e;--warn-tx:#f2c46d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.5}
+.page{max-width:720px;margin:0 auto;padding:40px 16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px}
+h1{font-size:22px;margin:0 0 8px}h2{font-size:18px;margin:0 0 8px}
+p{margin:0 0 12px}.muted{color:var(--text2)}
+button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:9px 18px}
+button.pri{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:500}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;width:100%}
+label.f{display:block;margin:0 0 14px;color:var(--text2);font-size:14px}label.f>*{margin-top:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* экран задания */
+#taskScreen{display:none;flex-direction:column;height:100vh}
+.bar{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.bar .prog{font-size:13px;color:var(--text2);white-space:nowrap}
+.bar .task{flex:1;min-width:260px}
+.bar .task h2{font-size:16px;margin:0 0 4px}
+.iv{border-collapse:collapse;margin-top:2px}.iv td{padding:2px 8px 2px 0;vertical-align:top}.iv td:nth-child(2){color:var(--text2)}
+.bar .note{color:var(--text2);font-size:13px}
+#msg{display:none;margin-top:8px;padding:6px 10px;border-radius:8px;font-size:14px}
+#msg.err{display:block;background:var(--err-bg);color:var(--err-tx)}
+#msg.ok{display:block;background:var(--ok-bg);color:var(--ok-tx)}
+iframe{flex:1;width:100%;border:none;background:#fff}
+.scale{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.scale label{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--text2);cursor:pointer}
+.scale input{width:auto}
+.scale span.n{display:flex;width:40px;height:40px;border:1px solid var(--border);border-radius:8px;align-items:center;justify-content:center;font-weight:600;color:var(--text)}
+.scale input{position:absolute;opacity:0}
+.scale input:checked+span.n{background:var(--primary);border-color:var(--primary);color:#fff}
+.scale input:focus-visible+span.n{outline:2px solid var(--primary);outline-offset:2px}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);max-width:330px}
+.opt{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;cursor:pointer}
+.opt input{width:auto}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<script src="common.js"></script>
+
+<!-- 1. старт -->
+<div class="page" id="start"><div class="card">
+ <h1>Тест: заполнение шкалы оценки КПЭ</h1>
+ <p class="muted">Вы заполните шкалу оценки в двух вариантах формы — по 2 коротких задания в каждом: прямая и обратная шкала. Мы проверяем удобство форм, а не вас: если что-то непонятно или не получается — это и есть результат. Займёт около 10–15 минут.</p>
+ <label class="f">Имя или код участника<input id="pName" placeholder="например, Участник 3"></label>
+ <label class="f">Порядок вариантов (заполняет ведущий)
+  <select id="pOrder"><option value="auto">Автоматически — чередовать</option><option value="AB">Сначала текущая форма, потом новая</option><option value="BA">Сначала новая форма, потом текущая</option></select></label>
+ <div class="row"><button class="pri" id="go">Начать</button><a href="results.html" class="muted" style="margin-left:auto">Результаты →</a></div>
+</div></div>
+
+<!-- 2. перед вариантом -->
+<div class="page hidden" id="intro"><div class="card">
+ <h2 id="introT"></h2>
+ <p>Вверху экрана будет задание. Заполните шкалу в форме и нажмите в ней <b>«Сохранить»</b>. Если шкала совпадёт с заданием, откроется следующее.</p>
+ <p class="muted">Если застряли, нажмите «Не получается — пропустить». Это нормально и тоже важно для теста.</p>
+ <button class="pri" id="introGo">Перейти к заданию</button>
+</div></div>
+
+<!-- 3. задание -->
+<div id="taskScreen">
+ <div class="bar">
+  <div class="prog" id="prog"></div>
+  <div class="task"><h2 id="tTitle"></h2><div id="tText"></div><div id="msg" role="status"></div></div>
+  <button id="skip">Не получается — пропустить</button>
+ </div>
+ <iframe id="frame" title="Форма шкалы"></iframe>
+</div>
+
+<!-- 4. оценка задания -->
+<div class="page hidden" id="seq"><div class="card">
+ <h2 id="seqT">Насколько легко было выполнить задание?</h2>
+ <div class="scale" id="seqScale" role="radiogroup" aria-label="Оценка лёгкости от 1 до 7"></div>
+ <div class="ends"><span>1 — очень трудно</span><span>7 — очень легко</span></div>
+ <p style="margin-top:16px"><button class="pri" id="seqGo" disabled>Дальше</button></p>
+</div></div>
+
+<!-- 5. итоговые вопросы -->
+<div class="page hidden" id="final"><div class="card">
+ <h2>Какой вариант формы удобнее?</h2>
+ <label class="opt"><input type="radio" name="pref" value="first"><span>Первый — <span id="fName1"></span></span></label>
+ <label class="opt"><input type="radio" name="pref" value="second"><span>Второй — <span id="fName2"></span></span></label>
+ <label class="opt"><input type="radio" name="pref" value="same"><span>Одинаково</span></label>
+ <label class="f" style="margin-top:14px">Что мешало или помогало? (необязательно)<textarea id="comment" rows="4"></textarea></label>
+ <button class="pri" id="finish" disabled>Завершить</button>
+</div></div>
+
+<!-- 6. спасибо -->
+<div class="page hidden" id="done"><div class="card">
+ <h2>Спасибо!</h2>
+ <p>Результат сохранён в этом браузере. Если тест проходят на разных компьютерах, скачайте файл и передайте ведущему.</p>
+ <div class="row"><button class="pri" id="dl">Скачать результат</button><button id="again">Следующий участник</button><a href="results.html" class="muted" style="margin-left:auto">Результаты →</a></div>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const show=id=>{['start','intro','seq','final','done'].forEach(s=>$(s).classList.toggle('hidden',s!==id));$('taskScreen').style.display=id==='task'?'flex':'none';window.scrollTo(0,0)};
+let S=null;   // текущая сессия
+let cur=null; // текущее задание
+
+/* названия вариантов участнику не показываем, чтобы не подсказывать «старый/новый» */
+const vLabel=k=>`Вариант ${k+1} из 2`;
+const fName=k=>k?'вторая форма':'первая форма';
+
+$('go').onclick=()=>{
+ const prev=loadResults().length,o=$('pOrder').value;
+ const order=o==='auto'?(prev%2?['B','A']:['A','B']):o.split('');
+ S={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),participant:$('pName').value.trim()||'Участник '+(prev+1),
+  started:new Date().toISOString(),order,tasks:[],preference:null,comment:'',userAgent:navigator.userAgent};
+ S.v=0;S.t=0;startVariant()};
+
+function startVariant(){$('introT').textContent=`${vLabel(S.v)}: ${fName(S.v)}`;show('intro')}
+$('introGo').onclick=()=>startTask();
+
+function startTask(){
+ const variant=S.order[S.v],set=S.v+1,task=makeTasks(set)[S.t];
+ cur={variant,set,task:task.id,title:task.title,timeMs:0,saves:0,blocked:0,wrong:0,firstSaveCorrect:null,success:false,skipped:false,seq:null,mismatches:[],_task:task,_t0:0,_n:Math.random().toString(36).slice(2)};
+ $('prog').innerHTML=`${vLabel(S.v)}<br>Задание ${S.t+1} из ${makeTasks(1).length}`;
+ $('tTitle').textContent=task.title;$('tText').innerHTML=task.text;$('msg').className='';$('msg').textContent='';
+ show('task');
+ $('frame').onload=()=>{cur._t0=performance.now()};
+ $('frame').src=`${VARIANTS[variant].file}?test&n=${cur._n}`}
+
+window.addEventListener('message',e=>{
+ const m=e.data;/* сообщение принимаем только от формы текущего задания: её одноразовый код n */
+ if(!cur||!m||!m.ab||m.n!==cur._n||cur.success||cur.skipped)return;
+ if(m.type==='blocked'){cur.blocked++;return}
+ if(m.type!=='save')return;
+ cur.saves++;const errs=checkScale(m.scale,cur._task);
+ if(cur.firstSaveCorrect===null)cur.firstSaveCorrect=!errs.length;
+ if(errs.length){cur.wrong++;cur.mismatches.push(errs.slice(0,5));
+  $('msg').className='err';$('msg').textContent='Шкала сохранена, но не совпадает с заданием. Проверьте её и сохраните ещё раз.';return}
+ cur.success=true;endTask();$('msg').className='ok';$('msg').textContent='Верно!'});
+
+$('skip').onclick=()=>{if(!cur||cur.success)return;if(!confirm('Пропустить это задание?'))return;cur.skipped=true;endTask()};
+
+function endTask(){cur.timeMs=Math.round(performance.now()-(cur._t0||performance.now()));
+ setTimeout(()=>{$('seqGo').disabled=true;document.querySelectorAll('#seqScale input').forEach(i=>i.checked=false);show('seq')},cur.success?700:0)}
+
+$('seqScale').innerHTML=[1,2,3,4,5,6,7].map(n=>`<label><input type="radio" name="seq" value="${n}"><span class="n">${n}</span></label>`).join('');
+$('seqScale').addEventListener('change',()=>{$('seqGo').disabled=false});
+$('seqGo').onclick=()=>{
+ cur.seq=+document.querySelector('#seqScale input:checked').value;
+ const {_task,_t0,_n,...rec}=cur;S.tasks.push(rec);cur=null;
+ if(++S.t<makeTasks(1).length)return startTask();
+ S.t=0;if(++S.v<2)return startVariant();
+ $('fName1').textContent=fName(0);$('fName2').textContent=fName(1);show('final')};
+
+document.querySelectorAll('input[name=pref]').forEach(r=>r.addEventListener('change',()=>{$('finish').disabled=false}));
+$('finish').onclick=()=>{
+ const p=document.querySelector('input[name=pref]:checked').value;
+ S.preference=p==='same'?'same':S.order[p==='first'?0:1];S.comment=$('comment').value.trim();S.finished=new Date().toISOString();
+ const {v,t,...rec}=S;S=rec;const list=loadResults();list.push(rec);saveResults(list);show('done')};
+$('dl').onclick=()=>download(`scale-ab-${S.participant.replace(/[^\wа-яё-]+/gi,'_')}-${S.id}.json`,JSON.stringify(S,null,2),'application/json');
+$('again').onclick=()=>{location.reload()};
+</script>
+</body>
+</html>

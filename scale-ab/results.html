@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Результаты теста шкал</title>
+<style>
+:root{--bg:#f4f6fa;--surface:#fff;--text:#1d2433;--text2:#5b6478;--border:#dde1ea;--primary:#3b6ff5;--a:#8a93a6;--b:#3b6ff5;--good:#1e6b34;--bad:#a32d2d;font-family:Inter,"Segoe UI",Roboto,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#13161d;--surface:#1b1f28;--text:#e8ebf2;--text2:#a7afc0;--border:#2e3442;--primary:#5b87ff;--a:#8a93a6;--b:#5b87ff;--good:#8fd5a3;--bad:#f19c9c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+.page{max-width:1080px;margin:0 auto;padding:28px 16px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}
+.muted{color:var(--text2)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+button,label.btn{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:8px 14px}
+button.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.tw{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-weight:600;color:var(--text2);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;color:#fff}
+.tA{background:var(--a)}.tB{background:var(--b)}
+.better{color:var(--good);font-weight:600}
+.ok{color:var(--good)}.no{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.kpi .t{color:var(--text2);font-size:13px}
+.kpi .v{display:flex;gap:14px;align-items:baseline;margin-top:4px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:12px;font-weight:500;color:var(--text2)}
+</style>
+</head>
+<body>
+<script src="common.js"></script>
+<div class="page">
+ <h1>Результаты A/B-теста шкал</h1>
+ <p class="muted"><span class="tag tA">A</span> текущая форма РИТМ · <span class="tag tB">B</span> новый конструктор. Данные — из этого браузера и из загруженных файлов участников.</p>
+ <div class="row">
+  <label class="btn">Загрузить файлы участников<input type="file" id="imp" accept=".json" multiple hidden></label>
+  <button id="csv">Скачать CSV</button><button id="json">Скачать всё (JSON)</button>
+  <button id="clear" style="margin-left:auto">Очистить</button>
+  <a href="index.html">← К тесту</a>
+ </div>
+ <div id="out"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let L=loadResults();
+const med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const pct=v=>v==null?'—':Math.round(v*100)+' %';
+const f1=v=>v==null?'—':(Math.round(v*10)/10).toString().replace('.',',');
+const sec=v=>v==null?'—':Math.round(v/1000)+' с';
+const TASKS=['direct','reverse'],TN={direct:'Прямая',reverse:'Обратная',linear:'Линейная',steps:'Ступенчатая'};
+
+function stats(ts){const ok=ts.filter(t=>t.success);
+ return{n:ts.length,success:ts.length?ok.length/ts.length:null,first:ts.length?ts.filter(t=>t.firstSaveCorrect).length/ts.length:null,
+  time:med(ok.map(t=>t.timeMs)),wrong:avg(ts.map(t=>t.wrong)),blocked:avg(ts.map(t=>t.blocked)),seq:avg(ts.map(t=>t.seq).filter(x=>x!=null))}}
+
+/* кто лучше по метрике: hi — больше лучше */
+const cmp=(a,b,hi)=>a==null||b==null||a===b?['','']:(hi?a>b:a<b)?['better','']:['','better'];
+
+function render(){
+ if(!L.length){$('out').innerHTML='<p class="muted">Пока нет результатов. Пройдите тест или загрузите файлы участников.</p>';return}
+ const all=L.flatMap(r=>r.tasks),A=stats(all.filter(t=>t.variant==='A')),B=stats(all.filter(t=>t.variant==='B'));
+ const pref={A:0,B:0,same:0};L.forEach(r=>{if(r.preference)pref[r.preference]++});
+ const K=(t,a,b,fmt,hi,sub)=>{const [ca,cb]=cmp(a,b,hi);return `<div class="kpi"><div class="t">${t}</div><div class="v"><span class="${ca}"><small>A</small> ${fmt(a)}</span><span class="${cb}"><small>B</small> ${fmt(b)}</span></div>${sub?`<div class="muted" style="font-size:12px">${sub}</div>`:''}</div>`};
+ let h=`<h2>Итог · ${L.length} участн. · ${all.length} заданий</h2><div class="kpis">
+  ${K('Выполнено заданий',A.success,B.success,pct,true)}
+  ${K('Верно с первого сохранения',A.first,B.first,pct,true,'сохранили правильную шкалу с первой попытки')}
+  ${K('Время на задание (медиана)',A.time,B.time,sec,false,'только выполненные задания')}
+  ${K('Неверных сохранений на задание',A.wrong,B.wrong,f1,false,'шкала сохранилась, но с ошибкой')}
+  ${K('Лёгкость, 1–7 (среднее)',A.seq,B.seq,f1,true)}
+  ${K('Предпочли вариант',pref.A,pref.B,v=>v,true,`одинаково: ${pref.same}`)}
+ </div>`;
+ h+=`<h2>По заданиям</h2><div class="tw"><table><tr><th>Задание</th><th>Вариант</th><th class="n">Выполнено</th><th class="n">Верно с 1-го раза</th><th class="n">Время, медиана</th><th class="n">Неверных сохранений</th><th class="n">Заблокировано формой</th><th class="n">Лёгкость</th></tr>`;
+ TASKS.forEach(k=>['A','B'].forEach(v=>{const s=stats(all.filter(t=>t.task===k&&t.variant===v));
+  h+=`<tr><td>${TN[k]}</td><td><span class="tag t${v}">${v}</span></td><td class="n">${pct(s.success)}</td><td class="n">${pct(s.first)}</td><td class="n">${sec(s.time)}</td><td class="n">${f1(s.wrong)}</td><td class="n">${f1(s.blocked)}</td><td class="n">${f1(s.seq)}</td></tr>`}));
+ h+='</table></div>';
+ h+=`<h2>Участники</h2><div class="tw"><table><tr><th>Участник</th><th>Дата</th><th>Порядок</th><th class="n">A: выполнено / время</th><th class="n">B: выполнено / время</th><th>Предпочёл</th><th>Комментарий</th><th></th></tr>`;
+ L.forEach((r,i)=>{const s=v=>{const t=r.tasks.filter(x=>x.variant===v);return `${t.filter(x=>x.success).length}/${t.length} · ${sec(t.reduce((a,x)=>a+x.timeMs,0))}`};
+  h+=`<tr><td>${escH(r.participant)}</td><td>${escH((r.started||'').slice(0,10))}</td><td>${r.order.map(v=>`<span class="tag t${v}">${v}</span>`).join(' → ')}</td><td class="n">${s('A')}</td><td class="n">${s('B')}</td><td>${r.preference==='same'?'одинаково':r.preference?`<span class="tag t${r.preference}">${r.preference}</span>`:'—'}</td><td style="white-space:normal;min-width:200px">${escH(r.comment)}</td><td><button data-del="${i}" title="Удалить участника">✕</button></td></tr>`});
+ h+='</table></div><p class="muted" style="margin-top:12px">Зелёным выделен лучший вариант по метрике. При малом числе участников разница может быть случайной — смотрите и на комментарии.</p>';
+ $('out').innerHTML=h}
+
+$('out').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b||!confirm('Удалить результаты участника?'))return;L.splice(+b.dataset.del,1);saveResults(L);render()});
+$('imp').onchange=async e=>{let added=0;for(const f of e.target.files){try{const d=JSON.parse(await f.text());(Array.isArray(d)?d:[d]).forEach(r=>{if(r&&r.id&&r.tasks&&!L.some(x=>x.id===r.id)){L.push(r);added++}})}catch(err){alert('Не удалось прочитать '+f.name)}}
+ saveResults(L);render();e.target.value='';alert('Добавлено участников: '+added)};
+$('json').onclick=()=>download('scale-ab-all.json',JSON.stringify(L,null,2),'application/json');
+$('csv').onclick=()=>{const head=['participant','started','order','variant','set','task','success','skipped','firstSaveCorrect','timeSec','saves','wrong','blocked','seq','preference','comment'];
+ const q=v=>{v=v==null?'':String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const rows=L.flatMap(r=>r.tasks.map(t=>[r.participant,r.started,r.order.join(''),t.variant,t.set,t.task,t.success,t.skipped,t.firstSaveCorrect,Math.round(t.timeMs/1000),t.saves,t.wrong,t.blocked,t.seq,r.preference,r.comment]));
+ download('scale-ab.csv','﻿'+[head,...rows].map(r=>r.map(q).join(';')).join('\n'),'text/csv')};
+$('clear').onclick=()=>{if(confirm('Удалить все результаты в этом браузере? Сначала скачайте JSON.')){L=[];saveResults(L);render()}};
+render();
+</script>
+</body>
+</html>
