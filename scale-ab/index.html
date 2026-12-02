@@ -50,18 +50,15 @@ iframe{flex:1;width:100%;border:none;background:#fff}
 <!-- 1. старт -->
 <div class="page" id="start"><div class="card">
  <h1>Тест: заполнение шкалы оценки КПЭ</h1>
- <p class="muted">Вы заполните шкалу оценки в <span id="nForms">нескольких</span> вариантах формы — по 2 коротких задания в каждом: прямая и обратная шкала. Мы проверяем удобство форм, а не вас: если что-то непонятно или не получается — это и есть результат. Займёт около 10–15 минут.</p>
- <label class="f">Имя или код участника<input id="pName" placeholder="например, Участник 3"></label>
- <label class="f">Порядок вариантов (заполняет ведущий)
-  <select id="pOrder"></select></label>
- <fieldset class="f" style="border:none;padding:0;margin:0 0 14px"><legend style="padding:0;margin-bottom:4px">Формы в тесте (заполняет ведущий)</legend><div id="pVars"></div></fieldset>
- <div class="row"><button class="pri" id="go">Начать</button><a href="results.html" class="muted" style="margin-left:auto">Результаты →</a></div>
+ <p class="muted">Вы заполните шкалу оценки в трёх вариантах формы: сначала прямую шкалу во всех трёх формах, потом обратную. Мы проверяем удобство форм, а не вас: если что-то непонятно или не получается — это и есть результат. Займёт около 10–15 минут.</p>
+ <div class="row"><button class="pri" id="go">Начать</button></div>
 </div></div>
 
 <!-- 2. перед вариантом -->
 <div class="page hidden" id="intro"><div class="card">
  <h2 id="introT"></h2>
- <p>Вверху экрана будет задание. Заполните шкалу в форме и нажмите в ней <b>«Сохранить»</b>. Если шкала совпадёт с заданием, откроется следующее.</p>
+ <p id="introP"></p>
+ <p>Вверху экрана будет задание. Заполните шкалу в форме и нажмите в ней <b>«Сохранить»</b>. Если шкала совпадёт с заданием, откроется следующая форма.</p>
  <p class="muted">Если застряли, нажмите «Не получается — пропустить». Это нормально и тоже важно для теста.</p>
  <button class="pri" id="introGo">Перейти к заданию</button>
 </div></div>
@@ -94,9 +91,8 @@ iframe{flex:1;width:100%;border:none;background:#fff}
 
 <!-- 6. спасибо -->
 <div class="page hidden" id="done"><div class="card">
- <h2>Спасибо!</h2>
- <p>Результат сохранён в этом браузере. Если тест проходят на разных компьютерах, скачайте файл и передайте ведущему.</p>
- <div class="row"><button class="pri" id="dl">Скачать результат</button><button id="again">Следующий участник</button><a href="results.html" class="muted" style="margin-left:auto">Результаты →</a></div>
+ <h2>Спасибо! Тест завершён.</h2>
+ <p class="muted">Можно закрыть эту вкладку.</p>
 </div></div>
 
 <script>
@@ -106,31 +102,31 @@ let S=null;   // текущая сессия
 let cur=null; // текущее задание
 
 /* названия вариантов участнику не показываем, чтобы не подсказывать «старый/новый» */
-const vLabel=k=>`Вариант ${k+1} из ${S.order.length}`;
 const fName=k=>['первая','вторая','третья'][k]+' форма';
 /* ведущий выбирает формы; порядок по умолчанию перебирает все перестановки по очереди участников */
-const VN={A:'текущая форма РИТМ',B:'конструктор',C:'текстовые интервалы'};
 const perms=a=>a.length<2?[a]:a.flatMap((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(p=>[x,...p]));
-const chosen=()=>[...document.querySelectorAll('#pVars input:checked')].map(i=>i.value);
-$('pVars').innerHTML=Object.keys(VARIANTS).map(k=>`<label class="opt" style="margin-bottom:6px"><input type="checkbox" value="${k}" checked><span><b>${k}</b> — ${VN[k]}</span></label>`).join('');
-function orderOpts(){const c=chosen();$('pOrder').innerHTML='<option value="auto">Автоматически — чередовать</option>'+perms(c).map(p=>`<option value="${p.join('')}">${p.map(k=>k+' ('+VN[k]+')').join(' → ')}</option>`).join('');
- $('go').disabled=c.length<2;$('nForms').textContent=c.length===3?'трёх':'двух'}
-$('pVars').addEventListener('change',orderOpts);
+/* все три формы; порядок меняется от участника к участнику и перебирает все 6 перестановок */
+const chosen=()=>Object.keys(VARIANTS);
 
 $('go').onclick=()=>{
- const prev=loadResults().length,o=$('pOrder').value;
- const ps=perms(chosen()),order=o==='auto'?ps[prev%ps.length]:o.split('');
- S={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),participant:$('pName').value.trim()||'Участник '+(prev+1),
+ const prev=loadResults().length,ps=perms(chosen()),order=ps[prev%ps.length];
+ S={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),participant:'Участник '+(prev+1),
   started:new Date().toISOString(),order,tasks:[],preference:null,comment:'',userAgent:navigator.userAgent};
- S.v=0;S.t=0;startVariant()};
+ S.v=0;S.t=0;startBlock()};
 
-function startVariant(){$('introT').textContent=`${vLabel(S.v)}: ${fName(S.v)}`;show('intro')}
+/* порядок прохождения: сначала одна шкала во всех формах, потом другая.
+   Набор чисел зависит от места формы в порядке, поэтому в каждой форме числа свои */
+const BLOCK=['Прямая шкала','Обратная шкала'];
+function startBlock(){const n=makeTasks(1).length;
+ $('introT').textContent=`Часть ${S.t+1} из ${n}: ${BLOCK[S.t].toLowerCase()}`;
+ $('introP').textContent=`Заполните ${['прямую шкалу','обратную шкалу'][S.t]} в ${S.order.length===3?'трёх':'двух'} разных формах по очереди. Числа в каждой форме немного отличаются.`;
+ show('intro')}
 $('introGo').onclick=()=>startTask();
 
 function startTask(){
  const variant=S.order[S.v],set=S.v+1,task=makeTasks(set)[S.t];
  cur={variant,set,task:task.id,title:task.title,timeMs:0,saves:0,blocked:0,wrong:0,firstSaveCorrect:null,success:false,skipped:false,seq:null,mismatches:[],_task:task,_t0:0,_n:Math.random().toString(36).slice(2)};
- $('prog').innerHTML=`${vLabel(S.v)}<br>Задание ${S.t+1} из ${makeTasks(1).length}`;
+ $('prog').innerHTML=`Часть ${S.t+1} из ${makeTasks(1).length}: ${BLOCK[S.t].toLowerCase()}<br>Форма ${S.v+1} из ${S.order.length}`;
  $('tTitle').textContent=task.title;$('tText').innerHTML=task.text;$('msg').className='';$('msg').textContent='';
  show('task');
  $('frame').onload=()=>{cur._t0=performance.now()};
@@ -157,8 +153,8 @@ $('seqScale').addEventListener('change',()=>{$('seqGo').disabled=false});
 $('seqGo').onclick=()=>{
  cur.seq=+document.querySelector('#seqScale input:checked').value;
  const {_task,_t0,_n,...rec}=cur;S.tasks.push(rec);cur=null;
- if(++S.t<makeTasks(1).length)return startTask();
- S.t=0;if(++S.v<S.order.length)return startVariant();
+ if(++S.v<S.order.length)return startTask();
+ S.v=0;if(++S.t<makeTasks(1).length)return startBlock();
  $('prefOpts').innerHTML=S.order.map((v,k)=>`<label class="opt"><input type="radio" name="pref" value="${k}"><span>${fName(k)[0].toUpperCase()+fName(k).slice(1)}</span></label>`).join('')+'<label class="opt"><input type="radio" name="pref" value="same"><span>Одинаково</span></label>';$('finish').disabled=true;show('final')};
 
 $('prefOpts').addEventListener('change',()=>{$('finish').disabled=false});
@@ -166,9 +162,6 @@ $('finish').onclick=()=>{
  const p=document.querySelector('input[name=pref]:checked').value;
  S.preference=p==='same'?'same':S.order[+p];S.comment=$('comment').value.trim();S.finished=new Date().toISOString();
  const {v,t,...rec}=S;S=rec;const list=loadResults();list.push(rec);saveResults(list);show('done')};
-$('dl').onclick=()=>download(`scale-ab-${S.participant.replace(/[^\wа-яё-]+/gi,'_')}-${S.id}.json`,JSON.stringify(S,null,2),'application/json');
-$('again').onclick=()=>{location.reload()};
-orderOpts();
 </script>
 </body>
 </html>
